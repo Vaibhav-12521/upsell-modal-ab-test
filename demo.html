@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fridays - Demo Checkout (Upsell Test Harness)</title>
+  <style>
+    :root { --green:#33501f; --green2:#5e7d3c; --ink:#14140d; --paper:#f4f3ee; }
+    * { box-sizing: border-box; }
+    body{ margin:0; font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+      background:var(--paper); color:var(--ink); }
+
+    .util{ background:#fff; border-bottom:1px solid #e6e5dd; font-size:12px; color:#6b6b5f;
+      display:flex; justify-content:space-between; padding:8px 18px; }
+    .brand{ background:#fff; text-align:center; padding:14px; border-bottom:1px solid #e6e5dd;
+      font-weight:800; font-size:22px; letter-spacing:-.02em; }
+    .progress{ height:4px; background:#dfe7cf; } .progress > div{ height:100%; width:80%; background:#7da045; }
+
+    .wrap{ max-width:560px; margin:0 auto; padding:26px 18px 120px; }
+    h1{ text-align:center; font-size:22px; font-weight:800; margin:8px 0 22px; }
+    .group-label{ font-size:14px; font-weight:800; margin:18px 0 4px; }
+    .group-sub{ font-size:12px; color:#6b6b5f; margin:0 0 10px; }
+
+    label[data-slot="radio-group-item"]{ position:relative; display:flex; gap:10px; align-items:flex-start;
+      background:#fff; border:2px solid #e6e5dd; border-radius:14px; padding:14px; margin-bottom:10px;
+      cursor:pointer; transition:border-color .15s, box-shadow .15s; }
+    label[data-slot="radio-group-item"]:hover{ border-color:#c7c6bb; }
+    label[data-slot="radio-group-item"]:has([data-state="checked"]){
+      border-color:var(--green); box-shadow:0 0 0 3px rgba(51,80,31,.12); background:#f3f6ec; }
+    button[role="radio"]{ flex:0 0 auto; width:18px; height:18px; margin-top:3px; border-radius:50%;
+      border:2px solid #b3b3a5; background:#fff; cursor:pointer; }
+    button[role="radio"][data-state="checked"]{ border-color:var(--green); background:
+      radial-gradient(circle, var(--green) 0 45%, #fff 50%); }
+    .grow{ flex:1 1 auto; }
+    .pl-row{ display:flex; justify-content:space-between; gap:12px; }
+    .pl-name{ font-size:15px; font-weight:800; } .pl-sub{ font-size:12px; color:#6b6b5f; margin-top:2px; }
+    .pl-price{ font-size:18px; font-weight:800; white-space:nowrap; }
+    .pl-price small{ font-size:12px; font-weight:600; color:#9a9a8c; }
+    .pl-was{ font-size:12px; color:#9a9a8c; text-decoration:line-through; text-align:right; }
+    .badge{ display:inline-block; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;
+      background:#eef4e2; color:#2f7d32; margin-bottom:4px; }
+    .reco{ position:absolute; top:-10px; right:12px; background:var(--ink); color:#fff; font-size:10px;
+      font-weight:800; padding:2px 8px; border-radius:6px; }
+
+    .bar{ position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid #e6e5dd;
+      padding:12px 18px; display:flex; justify-content:space-between; gap:12px; }
+    .btn{ border:0; border-radius:10px; padding:13px 22px; font-weight:700; cursor:pointer; font-size:15px; }
+    .btn.ghost{ background:#fff; border:1px solid #cfcec3; color:var(--ink); }
+    .btn.primary{ background:var(--green); color:#fff; }
+
+    #step-next{ display:none; text-align:center; padding:40px 18px; }
+
+    .log{ position:fixed; bottom:0; right:0; width:330px; max-height:46vh; overflow:auto;
+      background:#0c0e0a; color:#cde8a0; font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;
+      padding:10px 12px; border-top-left-radius:10px; z-index:2147483600; opacity:.96; }
+    .log b{ color:#fff; } .log .ev{ color:#b6e94f; } .log .warn{ color:#ffd27d; }
+  </style>
+</head>
+<body>
+  <div class="util"><span>Call us +1 (949) 868-6870</span><span>EN&nbsp;&nbsp;ES</span></div>
+  <div class="brand">fridays</div>
+  <div class="progress"><div></div></div>
+
+  <div id="step-plans" class="wrap">
+    <h1>Select your Weight Loss Plan</h1>
+    <div role="radiogroup" id="plan-list"></div>
+  </div>
+
+  <div id="step-next">
+    <h2>✅ Checkout continued</h2>
+    <p>You proceeded with: <strong id="chosen">-</strong></p>
+    <button class="btn ghost" onclick="goBack()">← Back to plans</button>
+  </div>
+
+  <div class="bar" id="bar">
+    <button class="btn ghost" data-slot="cancel" onclick="goBack()">Back</button>
+    <button class="btn primary" data-slot="action" id="continue-btn">Continue</button>
+  </div>
+
+  <div class="log" id="log"><b>TEST LOG</b><br>Demo ready. Click a plan to test the upsell.</div>
+
+  <script>
+    var PLANS = [
+      { id:'monthly',    name:'Monthly Auto-Refill', sub:'Flexible. Pay as you go',  price:'$249', per:'',    was:'$279', badge:'' },
+      { id:'quarterly',  name:'3 Month Supply',      sub:'Lock in your supply',      price:'$199', per:'/mo', was:'$279', badge:'STARTER BUNDLE', reco:true },
+      { id:'sixmonth',   name:'6 Month Supply',      sub:'Best for long-term',       price:'$175', per:'/mo', was:'$279', badge:'MOST POPULAR' },
+      { id:'medication', name:'Medication Only',     sub:'Single month. One-time purchase. No coaching or savings.', price:'$279', per:'', was:'', badge:'' }
+    ];
+    var selectedId = 'quarterly';
+
+    function log(msg, cls){
+      var el = document.getElementById('log');
+      el.innerHTML += '<br><span class="'+(cls||'')+'">'+msg+'</span>';
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function renderPlans(){
+      var list = document.getElementById('plan-list');
+      list.innerHTML = PLANS.map(function(p){
+        var checked = p.id===selectedId;
+        return ''
+          + '<label data-slot="radio-group-item" data-plan="'+p.id+'">'
+          +   (p.reco ? '<span class="reco">RECOMMENDED</span>' : '')
+          +   '<button type="button" role="radio" data-slot="radio-group-indicator" '
+          +     'aria-checked="'+checked+'" data-state="'+(checked?'checked':'unchecked')+'" value="'+p.id+'"></button>'
+          +   '<div class="grow"><div class="pl-row"><div>'
+          +     (p.badge ? '<span class="badge">'+p.badge+'</span><br>' : '')
+          +     '<span class="pl-name">'+p.name+'</span><div class="pl-sub">'+p.sub+'</div></div>'
+          +     '<div><div class="pl-price">'+p.price+(p.per?' <small>'+p.per+'</small>':'')+'</div>'
+          +     (p.was?'<div class="pl-was">'+p.was+'</div>':'')+'</div>'
+          +   '</div></div>'
+          + '</label>';
+      }).join('');
+
+      list.querySelectorAll('button[role="radio"]').forEach(function(radio){
+        radio.addEventListener('click', function(){
+          selectedId = radio.getAttribute('value');
+          renderPlans();
+          log('[demo] plan selected → <b>'+selectedId+'</b>', 'ev');
+        });
+      });
+    }
+
+    document.getElementById('continue-btn').addEventListener('click', function(){
+      log('[demo] CONTINUE → proceeding with <b>'+selectedId+'</b>', 'ev');
+      document.getElementById('chosen').textContent = selectedId;
+      showStep('next');
+    });
+
+    function showStep(step){
+      document.getElementById('step-plans').style.display = step==='plans' ? '' : 'none';
+      document.getElementById('step-next').style.display  = step==='next'  ? '' : 'none';
+      document.getElementById('bar').style.display        = step==='plans' ? 'flex' : 'none';
+      try { history.pushState({step:step}, '', '/onboarding/plans#'+step); } catch(e){}
+      if(step==='plans'){ renderPlans(); log('[demo] re-rendered plans (SPA navigation)', 'warn'); }
+    }
+    function goBack(){ showStep('plans'); }
+
+    showStep('plans');
+  </script>
+
+  <script src="upsell-test.js"></script>
+  <script>
+    if (window.__fridaysUpsellAPI) {
+      window.__fridaysUpsellAPI.config.isTargetPage = function(){ return true; };
+      log('[demo] upsell-test.js loaded ✓  (route check overridden for demo)');
+    } else {
+      log('[demo] ⚠ upsell-test.js did NOT load / no API exposed', 'warn');
+    }
+  </script>
+</body>
+</html>
